@@ -29,6 +29,11 @@ export const api = {
       method: 'POST',
       body: { username, password },
     }),
+  register: (input: { username: string; name: string; password: string }) =>
+    request<{ success: true; token: string; user: User }>('/auth/register', {
+      method: 'POST',
+      body: input,
+    }),
   me: () => request<{ success: true; user: User }>('/auth/me'),
 
   orders: (filters: OrderFilters = {}) => request<Order[]>('/orders', { query: filters }),

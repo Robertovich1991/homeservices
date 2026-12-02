@@ -82,6 +82,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setSignedOut(false)
         persist({ token: result.token, user: result.user })
       },
+      register: async (input: { username: string; name: string; password: string }) => {
+        const result = await api.register(input)
+        setNotice(null)
+        setSignedOut(false)
+        persist({ token: result.token, user: result.user })
+      },
       logout: () => {
         setSignedOut(true)
         endSession(null)
