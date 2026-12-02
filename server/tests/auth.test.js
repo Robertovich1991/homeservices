@@ -38,6 +38,47 @@ test('login returns a token and public user fields only', async () => {
   assert.equal(res.body.user.passwordHash, undefined);
 });
 
+test('register creates a dispatcher and returns a session', async () => {
+  const res = await agent.post('/api/auth/register').send({
+    username: 'newbie',
+    name: 'New Dispatcher',
+    password: 'secret9',
+  });
+  assert.equal(res.status, 201);
+  assert.ok(res.body.token);
+  assert.equal(res.body.user.username, 'newbie');
+  assert.equal(res.body.user.role, 'dispatcher');
+  assert.equal(res.body.user.passwordHash, undefined);
+
+  const me = await agent.get('/api/auth/me').set('Authorization', `Bearer ${res.body.token}`);
+  assert.equal(me.status, 200);
+  assert.equal(me.body.user.username, 'newbie');
+});
+
+test('register rejects duplicate usernames and invalid payloads', async () => {
+  const first = await agent.post('/api/auth/register').send({
+    username: 'takenuser',
+    name: 'First',
+    password: 'secret9',
+  });
+  assert.equal(first.status, 201);
+
+  const duplicate = await agent.post('/api/auth/register').send({
+    username: 'TakenUser',
+    name: 'Second',
+    password: 'secret9',
+  });
+  assert.equal(duplicate.status, 409);
+  assert.equal(duplicate.body.message, 'Username already exists');
+
+  const short = await agent.post('/api/auth/register').send({
+    username: 'ab',
+    name: 'Short',
+    password: '1',
+  });
+  assert.equal(short.status, 400);
+});
+
 test('protected routes require a valid token', async () => {
   assert.equal((await agent.get('/api/orders')).status, 401);
   const bad = await agent.get('/api/orders').set('Authorization', 'Bearer not-a-jwt');

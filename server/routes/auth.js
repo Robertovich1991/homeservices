@@ -4,11 +4,12 @@ const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const config = require('../config');
 const { JWT_SECRET, requireAuth } = require('../middleware/auth');
-const { db, presentUser } = require('../data/store');
+const { db, newId, save, presentUser } = require('../data/store');
+const { USERNAME, rules, pick, badRequest, conflict } = require('../lib/validate');
 
 const router = Router();
 
-const loginLimiter = rateLimit({
+const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: config.isTest ? 1000 : 20,
   standardHeaders: 'draft-7',
@@ -16,10 +17,22 @@ const loginLimiter = rateLimit({
   message: { success: false, message: 'Too many login attempts, try again later' },
 });
 
+const registerSchema = {
+  username: { rule: rules.pattern(USERNAME), required: true },
+  name: { rule: rules.text(100), required: true },
+  password: { rule: rules.password(), required: true },
+};
+
 // Compared against when the username is unknown so response time does not reveal valid usernames.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
 
-router.post('/login', loginLimiter, (req, res) => {
+function issueToken(user) {
+  return jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, {
+    expiresIn: config.jwtExpiresIn,
+  });
+}
+
+router.post('/login', authLimiter, (req, res) => {
   const { username, password } = req.body || {};
   if (typeof username !== 'string' || typeof password !== 'string') {
     return res.status(401).json({ success: false, message: 'Invalid username or password' });
@@ -35,10 +48,38 @@ router.post('/login', loginLimiter, (req, res) => {
     });
   }
 
-  const token = jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, {
-    expiresIn: config.jwtExpiresIn,
+  return res.json({ success: true, token: issueToken(user), user: presentUser(user) });
+});
+
+router.post('/register', authLimiter, (req, res) => {
+  const { data, error } = pick(req.body, registerSchema);
+  if (error) {
+    return badRequest(res, error);
+  }
+
+  const taken = db.users.some(
+    (user) => user.username.toLowerCase() === data.username.toLowerCase(),
+  );
+  if (taken) {
+    return conflict(res, 'Username already exists');
+  }
+
+  const user = {
+    id: newId('usr'),
+    username: data.username,
+    name: data.name,
+    role: 'dispatcher',
+    passwordHash: bcrypt.hashSync(data.password, 10),
+    disabled: false,
+  };
+  db.users.push(user);
+  save();
+
+  return res.status(201).json({
+    success: true,
+    token: issueToken(user),
+    user: presentUser(user),
   });
-  return res.json({ success: true, token, user: presentUser(user) });
 });
 
 router.get('/me', requireAuth, (req, res) => {

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 import { Button, FormError, TextField } from '../components/ui'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { useAuth } from '../context/auth'
@@ -70,6 +70,12 @@ const LoginPage = () => {
           <Button type="submit" busy={busy} className="w-full py-3">
             {t('login.submit')}
           </Button>
+          <p className="text-center text-sm text-muted">
+            {t('login.noAccount')}{' '}
+            <Link to="/register" className="font-semibold text-primary hover:underline">
+              {t('login.createAccount')}
+            </Link>
+          </p>
         </form>
       </div>
     </main>

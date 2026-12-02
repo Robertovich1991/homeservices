@@ -9,6 +9,7 @@ export type AuthContextValue = {
   notice: TranslationKey | null
   signedOut: boolean
   login: (username: string, password: string) => Promise<void>
+  register: (input: { username: string; name: string; password: string }) => Promise<void>
   logout: () => void
 }
 

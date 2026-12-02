@@ -7,7 +7,11 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://localhost:5000',
+      '/api': {
+        target: 'https://home-service-api.annaniks.com',
+        changeOrigin: true,
+        secure: true,
+      },
     },
   },
 })
