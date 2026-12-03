@@ -4,12 +4,28 @@ export type Role = 'admin' | 'dispatcher'
 
 export type Language = 'en' | 'ru' | 'de'
 
+export type Company = {
+  id: string
+  name: string
+}
+
 export type User = {
   id: string
   username: string
   name: string
   role: Role
   disabled: boolean
+  /** True for the account that registered the company. */
+  isOwner: boolean
+  companyId: string
+  company: Company | null
+}
+
+export type RegisterInput = {
+  companyName: string
+  username: string
+  name: string
+  password: string
 }
 
 export type Category = {

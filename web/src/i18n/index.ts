@@ -55,6 +55,8 @@ const SERVER_MESSAGE_KEYS: Record<string, TranslationKey> = {
   'Category not found': 'error.categoryNotFound',
   'User not found': 'error.userNotFound',
   'Username already exists': 'error.usernameTaken',
+  'Company name already exists': 'error.companyTaken',
+  'Only the company owner can change the owner account': 'error.ownerLocked',
   'At least one active admin is required': 'error.lastAdmin',
   'You cannot remove your own admin access': 'error.selfAdmin',
   'You cannot delete your own account': 'error.selfDelete',

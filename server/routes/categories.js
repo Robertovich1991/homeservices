@@ -1,7 +1,7 @@
 const { Router } = require('express');
 const { requireRole } = require('../middleware/auth');
 const { HEX_COLOR, rules, pick, badRequest, notFound, conflict } = require('../lib/validate');
-const { db, save } = require('../data/store');
+const { db, save, inCompany } = require('../data/store');
 
 const router = Router();
 const adminOnly = requireRole('admin');
@@ -42,33 +42,37 @@ function slugify(text) {
   return slug || 'category';
 }
 
-function uniqueId(base) {
+// Category ids only need to be unique inside one company.
+function uniqueId(base, companyId) {
+  const taken = inCompany(db.categories, companyId);
   let id = base;
   let suffix = 2;
-  while (db.categories.some((category) => category.id === id)) {
+  while (taken.some((category) => category.id === id)) {
     id = `${base}-${suffix}`;
     suffix += 1;
   }
   return id;
 }
 
-function nameTaken(names, exceptId) {
+function nameTaken(names, companyId, exceptId) {
   const wanted = names.en.toLowerCase();
-  return db.categories.some(
+  return inCompany(db.categories, companyId).some(
     (category) => category.id !== exceptId && category.names.en.toLowerCase() === wanted,
   );
 }
 
 function findCategory(req, res) {
-  const category = db.categories.find((item) => item.id === req.params.id);
+  const category = db.categories.find(
+    (item) => item.id === req.params.id && item.companyId === req.companyId,
+  );
   if (!category) {
     notFound(res, 'Category not found');
   }
   return category;
 }
 
-router.get('/', (_req, res) => {
-  return res.json(db.categories);
+router.get('/', (req, res) => {
+  return res.json(inCompany(db.categories, req.companyId));
 });
 
 router.post('/', adminOnly, (req, res) => {
@@ -76,10 +80,14 @@ router.post('/', adminOnly, (req, res) => {
   if (error) {
     return badRequest(res, error);
   }
-  if (nameTaken(data.names)) {
+  if (nameTaken(data.names, req.companyId)) {
     return conflict(res, 'Category already exists');
   }
-  const category = { id: uniqueId(slugify(data.names.en)), ...data };
+  const category = {
+    id: uniqueId(slugify(data.names.en), req.companyId),
+    companyId: req.companyId,
+    ...data,
+  };
   db.categories.push(category);
   save();
   return res.status(201).json(category);
@@ -94,7 +102,7 @@ router.patch('/:id', adminOnly, (req, res) => {
   if (error) {
     return badRequest(res, error);
   }
-  if (data.names && nameTaken(data.names, category.id)) {
+  if (data.names && nameTaken(data.names, req.companyId, category.id)) {
     return conflict(res, 'Category already exists');
   }
   Object.assign(category, data);
@@ -108,8 +116,8 @@ router.delete('/:id', adminOnly, (req, res) => {
     return undefined;
   }
   const inUse =
-    db.orders.some((order) => order.category === category.id) ||
-    db.workers.some((worker) => worker.category === category.id);
+    inCompany(db.orders, req.companyId).some((order) => order.category === category.id) ||
+    inCompany(db.workers, req.companyId).some((worker) => worker.category === category.id);
   if (inUse) {
     return conflict(res, 'Category is still in use');
   }

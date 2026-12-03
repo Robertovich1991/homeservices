@@ -1,8 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { api } from '../../api/endpoints'
 import { useCategories } from '../../categories/useCategories'
-import { Card, ErrorState, PageHeader, Spinner, TextField } from '../../components/ui'
+import { EmptyArt } from '../../components/art'
+import { Card, ErrorState, PageHeader, Spinner, TextField, focusRing } from '../../components/ui'
+import { useAuth } from '../../context/auth'
 import { useLanguage } from '../../context/language'
 import { errorText } from '../../i18n'
 import { parseIsoDate, todayIso } from '../../lib/dates'
@@ -36,8 +39,33 @@ const Stat = ({ label, value }: { label: string; value: number }) => (
   </Card>
 )
 
+const GettingStarted = () => {
+  const { t } = useLanguage()
+  const linkClass = `rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90 ${focusRing}`
+  return (
+    <Card className="flex items-center justify-between gap-4 border-primary bg-linear-to-br from-white to-accent p-5">
+      <div className="flex flex-col gap-3">
+        <div>
+          <h2 className="font-extrabold">{t('admin.dashboard.startTitle')}</h2>
+          <p className="text-sm text-muted">{t('admin.dashboard.startBody')}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/admin/workers" className={linkClass}>
+            {t('admin.dashboard.startWorkers')}
+          </Link>
+          <Link to="/admin/orders" className={linkClass}>
+            {t('admin.dashboard.startOrders')}
+          </Link>
+        </div>
+      </div>
+      <EmptyArt className="hidden h-28 w-auto shrink-0 sm:block" />
+    </Card>
+  )
+}
+
 const DashboardPage = () => {
   const { t } = useLanguage()
+  const { user } = useAuth()
   const { label, color } = useCategories()
   const [date, setDate] = useState(todayIso())
   const query = useQuery({ queryKey: ['stats', date], queryFn: () => api.stats(date), enabled: Boolean(parseIsoDate(date)) })
@@ -52,6 +80,7 @@ const DashboardPage = () => {
 
     return (
       <div className="flex flex-col gap-6">
+        {stats.totals.workers === 0 && stats.totals.orders === 0 ? <GettingStarted /> : null}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label={t('admin.dashboard.orders')} value={stats.totals.orders} />
           <Stat label={t('admin.dashboard.workers')} value={stats.totals.workers} />
@@ -112,7 +141,7 @@ const DashboardPage = () => {
   return (
     <div>
       <PageHeader
-        title={t('admin.dashboard.title')}
+        title={user?.company ? `${user.company.name} · ${t('admin.dashboard.title')}` : t('admin.dashboard.title')}
         actions={<TextField label={t('admin.dashboard.day')} type="date" value={date} onChange={(event) => event.target.value && setDate(event.target.value)} />}
       />
       {renderBody()}

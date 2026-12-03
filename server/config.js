@@ -31,6 +31,8 @@ const config = {
   corsOrigins: list(process.env.CORS_ORIGINS, isProduction ? [] : ['http://localhost:5173']),
   adminUsername: process.env.ADMIN_USERNAME || 'admin',
   adminPassword: required('ADMIN_PASSWORD'),
+  // Name of the company that adopts data created before companies existed.
+  defaultCompanyName: process.env.DEFAULT_COMPANY_NAME || 'Home Services',
   storeFile: process.env.STORE_FILE || path.join(__dirname, 'data', 'store.json'),
   serveWeb: process.env.SERVE_WEB === '1',
   webDist: path.join(__dirname, '..', 'web', 'dist'),

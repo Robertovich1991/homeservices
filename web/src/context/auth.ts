@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { User } from '../api/types'
+import type { RegisterInput, User } from '../api/types'
 import type { TranslationKey } from '../i18n'
 
 export type AuthContextValue = {
@@ -9,7 +9,9 @@ export type AuthContextValue = {
   notice: TranslationKey | null
   signedOut: boolean
   login: (username: string, password: string) => Promise<void>
-  register: (input: { username: string; name: string; password: string }) => Promise<void>
+  register: (input: RegisterInput) => Promise<void>
+  /** Re-reads the signed-in user, for example after the company is renamed. */
+  refreshUser: () => Promise<void>
   logout: () => void
 }
 

@@ -1,6 +1,6 @@
 const { Router } = require('express');
 const { isIsoDate, parseSlot } = require('../data/schedule');
-const { db, presentOrder } = require('../data/store');
+const { db, presentOrder, inCompany } = require('../data/store');
 
 const router = Router();
 
@@ -15,13 +15,13 @@ router.get('/', (req, res) => {
     return res.status(400).json({ success: false, message: 'Invalid date' });
   }
 
-  const onDay = db.orders.filter((order) => order.date === date);
+  const onDay = inCompany(db.orders, req.companyId).filter((order) => order.date === date);
   const unassigned = onDay
     .filter((order) => order.status === 'new')
     .sort((a, b) => slotStart(a.timeSlot) - slotStart(b.timeSlot))
     .map(presentOrder);
 
-  const workers = db.workers.map((worker) => {
+  const workers = inCompany(db.workers, req.companyId).map((worker) => {
     const jobs = onDay
       .filter(
         (order) =>

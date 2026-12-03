@@ -2,7 +2,7 @@ const { Router } = require('express');
 const { requireRole } = require('../middleware/auth');
 const { findConflict } = require('../data/schedule');
 const { PHONE, rules, pick, badRequest, notFound, conflict } = require('../lib/validate');
-const { db, newId, save, legacyCategoryId } = require('../data/store');
+const { db, newId, save, legacyCategoryId, inCompany } = require('../data/store');
 
 const router = Router();
 const adminOnly = requireRole('admin');
@@ -17,8 +17,14 @@ function hasActiveOrders(workerId) {
   return db.orders.some((order) => order.workerId === workerId && order.status === 'assigned');
 }
 
+function categoryExists(companyId, id) {
+  return db.categories.some((category) => category.id === id && category.companyId === companyId);
+}
+
 function findWorker(req, res) {
-  const worker = db.workers.find((item) => item.id === req.params.id);
+  const worker = db.workers.find(
+    (item) => item.id === req.params.id && item.companyId === req.companyId,
+  );
   if (!worker) {
     notFound(res, 'Worker not found');
   }
@@ -28,9 +34,10 @@ function findWorker(req, res) {
 router.get('/', (req, res) => {
   const { date, timeSlot, excludeOrderId } = req.query;
   const category = req.query.category ? legacyCategoryId(req.query.category) : null;
+  const companyWorkers = inCompany(db.workers, req.companyId);
   const list = category
-    ? db.workers.filter((worker) => worker.category === category)
-    : db.workers;
+    ? companyWorkers.filter((worker) => worker.category === category)
+    : companyWorkers;
 
   const result = list.map((worker) => {
     const busy = Boolean(
@@ -55,10 +62,10 @@ router.post('/', adminOnly, (req, res) => {
     return badRequest(res, error);
   }
   data.category = legacyCategoryId(data.category);
-  if (!db.categories.some((category) => category.id === data.category)) {
+  if (!categoryExists(req.companyId, data.category)) {
     return badRequest(res, 'Category not found');
   }
-  const worker = { id: newId('wrk'), ...data };
+  const worker = { id: newId('wrk'), companyId: req.companyId, ...data };
   db.workers.push(worker);
   save();
   return res.status(201).json(worker);
@@ -75,7 +82,7 @@ router.patch('/:id', adminOnly, (req, res) => {
   }
   if (data.category) {
     data.category = legacyCategoryId(data.category);
-    if (!db.categories.some((category) => category.id === data.category)) {
+    if (!categoryExists(req.companyId, data.category)) {
       return badRequest(res, 'Category not found');
     }
     if (data.category !== worker.category && hasActiveOrders(worker.id)) {

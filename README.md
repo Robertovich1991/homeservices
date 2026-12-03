@@ -8,12 +8,17 @@ Dispatch console for plumbing, cleaning, and painting jobs: a Node.js/Express AP
 - `client/` — React Native CLI app (login, day board, order list with filters, assign worker)
 - `web/` — React + Vite web app: the same dispatcher console plus an admin panel at `/admin`
 
-## Roles
+## Companies and roles
+
+The system is multi-company. Each company has its own workers, orders (bookings), categories and staff, and users only ever see their own company's data. Registering (`/register`) creates a new company and makes the registrant its **owner**; the owner then adds workers, bookings and staff from the admin panel.
 
 | Role | Can do |
 | --- | --- |
 | `dispatcher` | View orders, workers, schedule, categories; assign workers; complete or cancel orders |
 | `admin` | Everything a dispatcher can, plus create/edit/delete orders, workers, users, categories and view stats |
+| owner | An `admin` (`isOwner: true` on the user) who registered the company. Only the owner can rename the company or change the owner account; it cannot be disabled, demoted or deleted by other admins |
+
+Usernames are unique across all companies because sign-in does not ask for a company.
 
 ## Backend
 
@@ -33,10 +38,11 @@ API listens on `http://0.0.0.0:5000`. On first start an admin account is created
 | `ADMIN_USERNAME` | `admin` | First admin, only used when the store has no users |
 | `ADMIN_PASSWORD` | `123456` in dev | **Required** when `NODE_ENV=production` |
 | `CORS_ORIGINS` | `http://localhost:5173` in dev | Comma-separated browser origins allowed to call the API |
+| `DEFAULT_COMPANY_NAME` | `Home Services` | Name of the company that adopts data created before companies existed |
 | `STORE_FILE` | `server/data/store.json` | JSON data file |
 | `SERVE_WEB` | off | Set to `1` to serve `web/dist` from the API (single deployment) |
 
-An existing `store.json` from an older version is migrated automatically on start: Russian category names become category ids (`plumbing`, `cleaning`, `painting`) and the `users` / `categories` collections are added.
+An existing `store.json` from an older version is migrated automatically on start: Russian category names become category ids (`plumbing`, `cleaning`, `painting`) and the `users` / `categories` collections are added. Records created before companies existed (every user, worker, order and category) are adopted by one default company, owned by the first admin; nothing is deleted or moved.
 
 ### Endpoints
 
@@ -45,7 +51,10 @@ All routes except login require `Authorization: Bearer <token>`. Errors are `{ s
 | Method | Path | Role | Notes |
 | --- | --- | --- | --- |
 | POST | `/api/auth/login` | — | `{ username, password }` → `{ success, token, user }`; rate limited |
-| GET | `/api/auth/me` | any | Current user |
+| POST | `/api/auth/register` | — | `{ companyName, username, name, password }` → creates the company, its owner (an admin) and default categories; returns `{ success, token, user }`; `409` for a taken username or company name; rate limited |
+| GET | `/api/auth/me` | any | Current user, including `isOwner` and `company` |
+| GET | `/api/company` | any | Your company |
+| PATCH | `/api/company` | owner | `{ name }` |
 | GET | `/api/orders?category=&status=&date=&q=` | any | `category` accepts an id or a legacy Russian name |
 | GET | `/api/orders/:id` | any | |
 | POST | `/api/orders/:id/assign` | any | `{ workerId, date, timeSlot }` |

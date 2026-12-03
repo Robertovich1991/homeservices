@@ -11,6 +11,7 @@ import type { OrderStatus } from '../api/types'
 import { useCategories } from '../categories/useCategories'
 import { useLanguage } from '../context/language'
 import { STATUS_CLASSES } from '../lib/status'
+import { EmptyArt } from './art'
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost'
 
@@ -141,7 +142,10 @@ export const Card = ({ className = '', children }: { className?: string; childre
 )
 
 export const EmptyState = ({ children }: { children: ReactNode }) => (
-  <p className="rounded-2xl border border-dashed border-line bg-white p-8 text-center text-muted">{children}</p>
+  <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line bg-white p-8 text-center text-muted">
+    <EmptyArt className="h-24 w-auto" />
+    <p>{children}</p>
+  </div>
 )
 
 export const ErrorState = ({ message, onRetry }: { message: string; onRetry?: () => void }) => {

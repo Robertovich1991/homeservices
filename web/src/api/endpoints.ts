@@ -2,9 +2,11 @@ import { request } from './client'
 import type {
   Category,
   CategoryInput,
+  Company,
   Order,
   OrderInput,
   OrderStatus,
+  RegisterInput,
   Schedule,
   Stats,
   User,
@@ -29,12 +31,16 @@ export const api = {
       method: 'POST',
       body: { username, password },
     }),
-  register: (input: { username: string; name: string; password: string }) =>
+  register: (input: RegisterInput) =>
     request<{ success: true; token: string; user: User }>('/auth/register', {
       method: 'POST',
       body: input,
     }),
   me: () => request<{ success: true; user: User }>('/auth/me'),
+
+  company: () => request<Company & { ownerId: string | null }>('/company'),
+  updateCompany: (input: { name: string }) =>
+    request<Company & { ownerId: string | null }>('/company', { method: 'PATCH', body: input }),
 
   orders: (filters: OrderFilters = {}) => request<Order[]>('/orders', { query: filters }),
   order: (id: string) => request<Order>(`/orders/${encodeURIComponent(id)}`),

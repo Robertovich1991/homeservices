@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { setAuthToken, setUnauthorizedHandler } from '../api/client'
 import { api } from '../api/endpoints'
-import type { User } from '../api/types'
+import type { RegisterInput, User } from '../api/types'
 import type { TranslationKey } from '../i18n'
 import { AuthContext } from './auth'
 
@@ -82,11 +82,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setSignedOut(false)
         persist({ token: result.token, user: result.user })
       },
-      register: async (input: { username: string; name: string; password: string }) => {
+      register: async (input: RegisterInput) => {
         const result = await api.register(input)
         setNotice(null)
         setSignedOut(false)
         persist({ token: result.token, user: result.user })
+      },
+      refreshUser: async () => {
+        if (!session) return
+        const result = await api.me()
+        persist({ token: session.token, user: result.user })
       },
       logout: () => {
         setSignedOut(true)

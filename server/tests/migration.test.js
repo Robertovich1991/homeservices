@@ -37,3 +37,22 @@ test('legacy store is migrated to category ids, categories and an admin user', (
   assert.equal(onDisk.orders[0].category, 'plumbing');
   assert.ok(onDisk.users[0].passwordHash.startsWith('$2'));
 });
+
+test('legacy records are adopted by one default company owned by the first admin', () => {
+  assert.equal(store.db.companies.length, 1);
+  const [company] = store.db.companies;
+  assert.equal(company.name, 'Home Services');
+  assert.equal(company.ownerId, store.db.users[0].id);
+
+  for (const key of ['users', 'workers', 'orders', 'categories']) {
+    assert.ok(store.db[key].length > 0);
+    assert.ok(
+      store.db[key].every((record) => record.companyId === company.id),
+      `${key} should all belong to the default company`,
+    );
+  }
+  assert.equal(store.presentUser(store.db.users[0]).isOwner, true);
+
+  const onDisk = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(onDisk.companies[0].id, company.id);
+});
