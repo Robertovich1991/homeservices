@@ -11,6 +11,7 @@ const scheduleRouter = require('./routes/schedule');
 const usersRouter = require('./routes/users');
 const categoriesRouter = require('./routes/categories');
 const statsRouter = require('./routes/stats');
+const companyRouter = require('./routes/company');
 
 const app = express();
 
@@ -35,6 +36,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/company', requireAuth, companyRouter);
 app.use('/api/orders', requireAuth, ordersRouter);
 app.use('/api/workers', requireAuth, workersRouter);
 app.use('/api/schedule', requireAuth, scheduleRouter);

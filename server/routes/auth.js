@@ -4,7 +4,7 @@ const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const config = require('../config');
 const { JWT_SECRET, requireAuth } = require('../middleware/auth');
-const { db, newId, save, presentUser } = require('../data/store');
+const { db, newId, save, presentUser, seedCompanyCategories } = require('../data/store');
 const { USERNAME, rules, pick, badRequest, conflict } = require('../lib/validate');
 
 const router = Router();
@@ -18,6 +18,7 @@ const authLimiter = rateLimit({
 });
 
 const registerSchema = {
+  companyName: { rule: rules.text(100), required: true },
   username: { rule: rules.pattern(USERNAME), required: true },
   name: { rule: rules.text(100), required: true },
   password: { rule: rules.password(), required: true },
@@ -64,15 +65,33 @@ router.post('/register', authLimiter, (req, res) => {
     return conflict(res, 'Username already exists');
   }
 
+  const companyTaken = db.companies.some(
+    (company) => company.name.toLowerCase() === data.companyName.toLowerCase(),
+  );
+  if (companyTaken) {
+    return conflict(res, 'Company name already exists');
+  }
+
+  // Registering creates a new company; the registrant becomes its owner and first admin.
   const user = {
     id: newId('usr'),
     username: data.username,
     name: data.name,
-    role: 'dispatcher',
+    role: 'admin',
     passwordHash: bcrypt.hashSync(data.password, 10),
     disabled: false,
   };
+  const company = {
+    id: newId('cmp'),
+    name: data.companyName,
+    ownerId: user.id,
+    createdAt: new Date().toISOString(),
+  };
+  user.companyId = company.id;
+
+  db.companies.push(company);
   db.users.push(user);
+  db.categories.push(...seedCompanyCategories(company.id));
   save();
 
   return res.status(201).json({

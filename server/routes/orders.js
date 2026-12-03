@@ -3,7 +3,7 @@ const { requireRole } = require('../middleware/auth');
 const { checkAssignment } = require('../lib/assignment');
 const { PHONE, rules, pick, badRequest, notFound } = require('../lib/validate');
 const { isIsoDate, parseSlot } = require('../data/schedule');
-const { db, newId, presentOrder, save, legacyCategoryId } = require('../data/store');
+const { db, newId, presentOrder, save, legacyCategoryId, inCompany } = require('../data/store');
 
 const router = Router();
 const adminOnly = requireRole('admin');
@@ -53,7 +53,9 @@ function matchesQuery(order, query) {
 }
 
 function findOrder(req, res) {
-  const order = db.orders.find((item) => item.id === req.params.id);
+  const order = db.orders.find(
+    (item) => item.id === req.params.id && item.companyId === req.companyId,
+  );
   if (!order) {
     notFound(res, 'Order not found');
   }
@@ -66,8 +68,11 @@ function findOrder(req, res) {
  */
 function resolveOrder(current, changes) {
   const next = { ...current, ...changes };
+  const { companyId } = current;
 
-  if (!db.categories.some((category) => category.id === next.category)) {
+  if (
+    !db.categories.some((category) => category.id === next.category && category.companyId === companyId)
+  ) {
     return { status: 400, message: 'Category not found' };
   }
 
@@ -89,6 +94,7 @@ function resolveOrder(current, changes) {
   }
   if (next.workerId) {
     const result = checkAssignment({
+      companyId,
       orderId: next.id,
       category: next.category,
       workerId: next.workerId,
@@ -107,7 +113,7 @@ function resolveOrder(current, changes) {
 }
 
 router.get('/', (req, res) => {
-  const list = db.orders.filter((order) => matchesQuery(order, req.query));
+  const list = inCompany(db.orders, req.companyId).filter((order) => matchesQuery(order, req.query));
   return res.json(list.map(presentOrder));
 });
 
@@ -126,6 +132,7 @@ router.post('/', adminOnly, (req, res) => {
   }
   const draft = {
     id: newId('ord'),
+    companyId: req.companyId,
     status: 'new',
     description: '',
     workerId: null,
@@ -189,6 +196,7 @@ router.post('/:id/assign', (req, res) => {
   }
 
   const result = checkAssignment({
+    companyId: req.companyId,
     orderId: order.id,
     category: order.category,
     workerId: String(workerId),

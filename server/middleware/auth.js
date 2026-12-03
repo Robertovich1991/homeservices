@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const config = require('../config');
-const { db } = require('../data/store');
+const { db, findCompany, isCompanyOwner } = require('../data/store');
 
 const JWT_SECRET = config.jwtSecret;
 
@@ -20,11 +20,20 @@ function requireAuth(req, res, next) {
   }
 
   const user = db.users.find((item) => item.id === payload.sub);
-  if (!user || user.disabled) {
+  if (!user || user.disabled || !findCompany(user.companyId)) {
     return res.status(401).json({ success: false, message: 'Invalid token' });
   }
 
   req.user = user;
+  // Every data route is scoped to this company; never trust a company id from the client.
+  req.companyId = user.companyId;
+  return next();
+}
+
+function requireOwner(req, res, next) {
+  if (!req.user || !isCompanyOwner(req.user)) {
+    return res.status(403).json({ success: false, message: 'Forbidden' });
+  }
   return next();
 }
 
@@ -37,4 +46,4 @@ function requireRole(role) {
   };
 }
 
-module.exports = { JWT_SECRET, requireAuth, requireRole };
+module.exports = { JWT_SECRET, requireAuth, requireRole, requireOwner };

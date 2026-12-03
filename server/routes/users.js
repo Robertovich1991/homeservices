@@ -1,7 +1,7 @@
 const { Router } = require('express');
 const bcrypt = require('bcryptjs');
 const { USERNAME, rules, pick, badRequest, notFound, conflict } = require('../lib/validate');
-const { db, newId, save, presentUser } = require('../data/store');
+const { db, newId, save, presentUser, isCompanyOwner, inCompany } = require('../data/store');
 
 const router = Router();
 
@@ -25,20 +25,34 @@ function isActiveAdmin(user) {
   return user.role === 'admin' && !user.disabled;
 }
 
-function activeAdminCount() {
-  return db.users.filter(isActiveAdmin).length;
+function activeAdminCount(companyId) {
+  return inCompany(db.users, companyId).filter(isActiveAdmin).length;
 }
 
 function findUser(req, res) {
-  const user = db.users.find((item) => item.id === req.params.id);
+  const user = db.users.find(
+    (item) => item.id === req.params.id && item.companyId === req.companyId,
+  );
   if (!user) {
     notFound(res, 'User not found');
   }
   return user;
 }
 
-router.get('/', (_req, res) => {
-  return res.json(db.users.map(presentUser));
+// Other admins can manage staff, but only the owner can touch the owner's own account.
+function ownerLocked(req, res, user) {
+  if (isCompanyOwner(user) && user.id !== req.user.id) {
+    res.status(403).json({
+      success: false,
+      message: 'Only the company owner can change the owner account',
+    });
+    return true;
+  }
+  return false;
+}
+
+router.get('/', (req, res) => {
+  return res.json(inCompany(db.users, req.companyId).map(presentUser));
 });
 
 router.post('/', (req, res) => {
@@ -54,6 +68,7 @@ router.post('/', (req, res) => {
   }
   const user = {
     id: newId('usr'),
+    companyId: req.companyId,
     username: data.username,
     name: data.name,
     role: data.role,
@@ -70,6 +85,9 @@ router.patch('/:id', (req, res) => {
   if (!user) {
     return undefined;
   }
+  if (ownerLocked(req, res, user)) {
+    return undefined;
+  }
   const { data, error } = pick(req.body, updateSchema, { partial: true });
   if (error) {
     return badRequest(res, error);
@@ -81,7 +99,7 @@ router.patch('/:id', (req, res) => {
   if (losesAdmin && isSelf) {
     return conflict(res, 'You cannot remove your own admin access');
   }
-  if (losesAdmin && activeAdminCount() <= 1) {
+  if (losesAdmin && activeAdminCount(req.companyId) <= 1) {
     return conflict(res, 'At least one active admin is required');
   }
 
@@ -106,10 +124,13 @@ router.delete('/:id', (req, res) => {
   if (!user) {
     return undefined;
   }
+  if (ownerLocked(req, res, user)) {
+    return undefined;
+  }
   if (user.id === req.user.id) {
     return conflict(res, 'You cannot delete your own account');
   }
-  if (isActiveAdmin(user) && activeAdminCount() <= 1) {
+  if (isActiveAdmin(user) && activeAdminCount(req.companyId) <= 1) {
     return conflict(res, 'At least one active admin is required');
   }
   db.users.splice(db.users.indexOf(user), 1);

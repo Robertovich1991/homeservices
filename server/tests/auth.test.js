@@ -38,25 +38,30 @@ test('login returns a token and public user fields only', async () => {
   assert.equal(res.body.user.passwordHash, undefined);
 });
 
-test('register creates a dispatcher and returns a session', async () => {
+test('register creates a company owner and returns a session', async () => {
   const res = await agent.post('/api/auth/register').send({
+    companyName: 'Newbie Plumbing',
     username: 'newbie',
-    name: 'New Dispatcher',
+    name: 'New Owner',
     password: 'secret9',
   });
   assert.equal(res.status, 201);
   assert.ok(res.body.token);
   assert.equal(res.body.user.username, 'newbie');
-  assert.equal(res.body.user.role, 'dispatcher');
+  assert.equal(res.body.user.role, 'admin');
+  assert.equal(res.body.user.isOwner, true);
+  assert.equal(res.body.user.company.name, 'Newbie Plumbing');
   assert.equal(res.body.user.passwordHash, undefined);
 
   const me = await agent.get('/api/auth/me').set('Authorization', `Bearer ${res.body.token}`);
   assert.equal(me.status, 200);
   assert.equal(me.body.user.username, 'newbie');
+  assert.equal(me.body.user.company.name, 'Newbie Plumbing');
 });
 
-test('register rejects duplicate usernames and invalid payloads', async () => {
+test('register rejects duplicate usernames, duplicate companies and invalid payloads', async () => {
   const first = await agent.post('/api/auth/register').send({
+    companyName: 'Taken Co',
     username: 'takenuser',
     name: 'First',
     password: 'secret9',
@@ -64,6 +69,7 @@ test('register rejects duplicate usernames and invalid payloads', async () => {
   assert.equal(first.status, 201);
 
   const duplicate = await agent.post('/api/auth/register').send({
+    companyName: 'Other Co',
     username: 'TakenUser',
     name: 'Second',
     password: 'secret9',
@@ -71,12 +77,30 @@ test('register rejects duplicate usernames and invalid payloads', async () => {
   assert.equal(duplicate.status, 409);
   assert.equal(duplicate.body.message, 'Username already exists');
 
+  const sameCompany = await agent.post('/api/auth/register').send({
+    companyName: 'TAKEN co',
+    username: 'someoneelse',
+    name: 'Third',
+    password: 'secret9',
+  });
+  assert.equal(sameCompany.status, 409);
+  assert.equal(sameCompany.body.message, 'Company name already exists');
+
   const short = await agent.post('/api/auth/register').send({
+    companyName: 'Short Co',
     username: 'ab',
     name: 'Short',
     password: '1',
   });
   assert.equal(short.status, 400);
+
+  const noCompany = await agent.post('/api/auth/register').send({
+    username: 'nocompany',
+    name: 'No Company',
+    password: 'secret9',
+  });
+  assert.equal(noCompany.status, 400);
+  assert.equal(noCompany.body.message, 'companyName is required');
 });
 
 test('protected routes require a valid token', async () => {

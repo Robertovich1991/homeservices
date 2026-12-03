@@ -7,6 +7,7 @@ import { Button, ErrorState, FormError, PageHeader, SelectField, Spinner, TextFi
 import { useAuth } from '../../context/auth'
 import { useLanguage } from '../../context/language'
 import { errorText } from '../../i18n'
+import { roleLabelKey } from '../../lib/roles'
 import { Table, Td } from './shared'
 import { useAdminMutation, type Editing } from './useAdminMutation'
 
@@ -139,6 +140,8 @@ const UsersPage = () => {
       <Table head={[t('admin.users.username'), t('admin.users.name'), t('admin.users.role'), t('admin.users.state'), t('common.actions')]}>
         {users.map((user) => {
           const isSelf = user.id === currentUser?.id
+          // Only the owner can change the owner account, so other admins get no buttons for it.
+          const locked = user.isOwner && !isSelf
           return (
             <tr key={user.id}>
               <Td className="font-bold">
@@ -146,7 +149,7 @@ const UsersPage = () => {
                 {isSelf ? <span className="ml-2 text-xs font-semibold text-muted">({t('admin.users.you')})</span> : null}
               </Td>
               <Td>{user.name}</Td>
-              <Td>{t(`role.${user.role}`)}</Td>
+              <Td>{t(roleLabelKey(user))}</Td>
               <Td>
                 <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${user.disabled ? 'bg-danger-bg text-danger' : 'bg-success-bg text-success'}`}>
                   {user.disabled ? t('admin.users.disabled') : t('admin.users.active')}
@@ -154,10 +157,12 @@ const UsersPage = () => {
               </Td>
               <Td>
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" onClick={() => setEditing({ mode: 'edit', item: user })} aria-label={`${t('common.edit')}: ${user.username}`}>
-                    {t('common.edit')}
-                  </Button>
-                  {!isSelf ? (
+                  {locked ? null : (
+                    <Button variant="secondary" onClick={() => setEditing({ mode: 'edit', item: user })} aria-label={`${t('common.edit')}: ${user.username}`}>
+                      {t('common.edit')}
+                    </Button>
+                  )}
+                  {!isSelf && !locked ? (
                     <Button
                       variant="ghost"
                       onClick={() => toggle.mutate(user)}
@@ -167,7 +172,7 @@ const UsersPage = () => {
                       {user.disabled ? t('admin.users.enable') : t('admin.users.disable')}
                     </Button>
                   ) : null}
-                  {!isSelf ? (
+                  {!isSelf && !locked ? (
                     <Button
                       variant="danger"
                       onClick={() => {
